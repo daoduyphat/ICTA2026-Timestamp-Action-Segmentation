@@ -186,11 +186,11 @@ if args.action in action_map:
     )
 
     print("\n" + "=" * 30)
-    print("Đang tiến hành đánh giá mô hình và xuất CSV...")
+    print("Evaluating model and exporting CSV...")
     trainer.predict(model_dir, results_dir, features_path, vid_list_file_tst, num_epochs, actions_dict, device,
                     sample_rate)
     evaluate4(args.dataset, args.split, model_dir, results_dir + '/', num_epochs)
-    print("Đã hoàn tất! Kiểm tra file summary_results.csv trong thư mục model.")
+    print("Done. Check summary_results.csv in the model directory.")
     print("=" * 30)
 
 else:

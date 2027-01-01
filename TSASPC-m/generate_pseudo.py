@@ -3,7 +3,7 @@ import argparse
 import numpy as np
 import matplotlib.pyplot as plt
 
-from sklearn.metrics.pairwise import euclidean_distances, cosine_distances, pairwise_distances, pairwise_distances_argmin
+from sklearn.metrics.pairwise import pairwise_distances
 
 
 def plot_pseudo_labels(save_path, num_classes, *labels):
@@ -11,15 +11,13 @@ def plot_pseudo_labels(save_path, num_classes, *labels):
     color_map = plt.get_cmap('turbo').copy()
     color_map.set_under('w')
     fig = plt.figure(figsize=(15, num_pics*1.5))
-    
+
     barprops = dict(aspect='auto', cmap=color_map, interpolation='nearest', vmin=0, vmax=num_classes-1)
-    
-    # dic = {1:'(a)', 2:'(b)', 3:'(c)', 4:'(d)', 5:'(e)', 6:'(f)'}
+
     for i, label in enumerate(labels):
         plt.subplot(num_pics, 1, i + 1)
         plt.xticks([])
         plt.yticks([])
-        # plt.ylabel(dic[i+1]+'      ', rotation = 0, size=20)
         plt.imshow([label], **barprops)
 
     if save_path is not None:
@@ -54,7 +52,7 @@ def dp_means(stamps, features, classes, lam=3.5, max_iter=100):
     for _ in range(max_iter):
         changed = False
 
-        # Gán cụm
+        # Assign clusters
         for i in range(n):
             dists = [np.linalg.norm(features[i] - mu_c) ** 2 for mu_c in mu]
             min_dist = np.min(dists)
@@ -69,7 +67,7 @@ def dp_means(stamps, features, classes, lam=3.5, max_iter=100):
                     z[i] = new_label
                     changed = True
 
-        # Cập nhật tâm cụm
+        # Update cluster centroids
         for c in range(k):
             members = features[z == c]
             if len(members) > 0:
@@ -78,18 +76,17 @@ def dp_means(stamps, features, classes, lam=3.5, max_iter=100):
         if not changed:
             break
 
-    # --- Lấy timestamp đại diện (medoid của mỗi cụm) ---
+    # Select representative timestamp (medoid) for each cluster
     stamps_dp = []
     for c in range(k):
         ids = np.where(z == c)[0]
         if len(ids) == 0:
-            continue  # bỏ cụm rỗng
+            continue
         centroid = mu[c]
         d = np.linalg.norm(features[ids] - centroid.reshape(1, -1), axis=1)
         medoid = ids[np.argmin(d)]
         stamps_dp.append(int(medoid))
 
-    # Trả về cho framework
     return z, k, stamps_dp
 
 
@@ -166,7 +163,6 @@ def temporal_agnes(stamps, features, classes, metric='euclidean', linkage='avera
             cluster_list[tmp_min_index]['dist'] = update_dis_average(cluster_list[tmp_min_index],
                                                                      cluster_list[tmp_min_index + 1],
                                                                      cluster_list[tmp_min_index + 2], False, linkage)
-            # print(cluster_list[tmp_min_index]['dist'])
         if tmp_min_index == len(cluster_list) - 2:
             cluster_list[tmp_min_index]['dist'] = float('inf')
 
@@ -345,7 +341,7 @@ if __name__ == "__main__":
 
     if not os.path.exists(pseudo_label_dir):
         os.makedirs(pseudo_label_dir)
-        
+
     # read action dict
     file_ptr = open("data/" + dataset_name + "/mapping.txt", 'r')
     actions = file_ptr.read().split('\n')[:-1]
@@ -383,7 +379,7 @@ if __name__ == "__main__":
         features = features.T  # (L, D)
 
         # read labels
-        file_ptr = open("data/" + dataset_name + "/groundTruth/" + vid, 'r')  
+        file_ptr = open("data/" + dataset_name + "/groundTruth/" + vid, 'r')
         content = file_ptr.read().split('\n')[:-1]
         file_ptr.close()
         classes = np.zeros(len(content))
@@ -391,18 +387,17 @@ if __name__ == "__main__":
             classes[i] = actions_dict[content[i]]
         classes = classes[::sample_rate]
 
-        #generate
+        # generate pseudo labels
         z, K_dp, stamps_dp = dp_means(stamp, features, classes)
 
         if args.type == 'all':
-            stamps_dp = sorted(stamps_dp)  # đảm bảo theo thứ tự thời gian
+            stamps_dp = sorted(stamps_dp)  # ensure chronological order
 
             output_classes1, true_num1, pseudo_num1, _ = energy_function(stamps_dp, features, classes)
 
             output_classes2, true_num2, pseudo_num2, _ = constrained_k_medoids(stamps_dp, features, classes, metric=args.metric)
 
             output_classes3, true_num3, pseudo_num3, _ = temporal_agnes(stamps_dp, features, classes, metric=args.metric)
-            # output_classes_add, _, _, _ = temporal_agnes(stamp, features, classes, metric=args.metric, linkage='max')
 
             output_classes4 = intersection_labels(output_classes1, output_classes2)
             true_num4, pseudo_num4 = eval_pseudo_labels(output_classes4, classes)
@@ -413,7 +408,7 @@ if __name__ == "__main__":
             output_classes6 = intersection_labels(output_classes2, output_classes3)
             true_num6, pseudo_num6 = eval_pseudo_labels(output_classes6, classes)
 
-            output_classes = intersection_labels(output_classes1, output_classes2, output_classes3)  # , output_classes_add)
+            output_classes = intersection_labels(output_classes1, output_classes2, output_classes3)
             true_num, pseudo_num = eval_pseudo_labels(output_classes, classes)
 
             print(vid.split('.')[0] + "    true num: {}, pseudo labels num: {}, length: {}, stop iter: {}".format(true_num, pseudo_num, len(classes), 0))
@@ -454,7 +449,6 @@ if __name__ == "__main__":
         file_ptr.close()
 
         plot_pseudo_labels(pseudo_label_dir+vid.split('.')[0]+'.pdf', len(actions_dict), classes, output_classes)
-        # plot_pseudo_labels(pseudo_label_dir+vid.split('.')[0]+'.pdf', len(actions_dict), classes, ts_only(stamp,features,classes)[0], output_classes1, output_classes2, output_classes3, output_classes)
 
     if args.type == 'all':
         for i in range(7):

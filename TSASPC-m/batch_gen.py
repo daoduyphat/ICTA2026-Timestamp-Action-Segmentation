@@ -30,10 +30,10 @@ class BatchGenerator(object):
         if self.index < len(self.list_of_examples):
             return True
         return False
-    
+
     def get_len(self):
         return len(self.list_of_examples)
-    
+
     def get_num_classes(self):
         return self.num_classes
 
@@ -89,11 +89,11 @@ class BatchGenerator(object):
             mask[i, :, :np.shape(batch_target[i])[0]] = torch.ones(self.num_classes, np.shape(batch_target[i])[0])
 
         # batch_input_tensor: (B,D,L)       batch_target_tensor: (B,L)       mask: (B,C,L) [1 is gt; 0 is padding]
-        # batch_confidence: a list (length=B) where each element is numpy array (2,C,L-1), L is each video length in the mini-batch 
+        # batch_confidence: a list (length=B) where each element is numpy array (2,C,L-1), L is each video length in the mini-batch
         return batch_input_tensor, batch_target_tensor, mask, batch_confidence, batch
 
     def get_single_random(self, batch_size, max_frames):
-        # Generate target for only timestamps. Do not generate pseudo labels at first 30 epochs.
+        # Generate target for timestamp frames only.
         batch = self.list_of_examples[self.index - batch_size:self.index]
         boundary_target_tensor = torch.ones(len(batch), max_frames, dtype=torch.long) * (-100)
         mask = torch.zeros(len(batch), self.num_classes, max_frames, dtype=torch.float)
@@ -104,10 +104,9 @@ class BatchGenerator(object):
             gt_tensor = torch.from_numpy(gt.astype(int))
             boundary_target_tensor[b, frame_idx_tensor] = gt_tensor[frame_idx_tensor]
             mask[b, :, frame_idx_tensor] = 1
-        
+
         return boundary_target_tensor, mask  # (B,L), only the timestamps have labels, other positions are -100
 
-    
     def get_pseudo_boundary_dic(self):
         left_indices_dic = {}
         right_indices_dic = {}
@@ -135,7 +134,6 @@ class BatchGenerator(object):
 
         return left_indices_dic, right_indices_dic
 
-
     def smooth_mask(self, batch_size, max_frames):
         batch = self.list_of_examples[self.index - batch_size:self.index]
 
@@ -147,9 +145,8 @@ class BatchGenerator(object):
             for i in range(1, len(single_frame)-1):
                 mask[b, gt[single_frame[i]], single_frame[i-1]:single_frame[i+1]] = 1
             mask[b, gt[single_frame[-1]], single_frame[-2]:] = 1
-            
-        return mask  # (B,C,L)
 
+        return mask  # (B,C,L)
 
     def get_boundary(self, batch_size, pred):
         # This function is to generate pseudo labels
@@ -234,12 +231,11 @@ class BatchGenerator(object):
             middle_bound_list.append(vid_gt.shape[0])
             bounds.append(middle_bound_list)
             stamp_labels.append(stamp_label)
-        
+
         for i in range(len(bounds)):
             assert len(bounds[i]) - 1 == len(stamp_labels[i])
 
         return boundary_target_tensor, bounds, stamp_labels, truth_label_total_num
-
 
     def get_boundary_lp(self, batch_size, pred, confs, left_indices_dic, right_indices_dic):
         """ generate pseudo labels by temporal label propagation
@@ -268,37 +264,26 @@ class BatchGenerator(object):
             boundary_target[:single_idx[0]] = vid_gt[single_idx[0]]  # frames before first single frame has same label
             label_num += single_idx[0]
             truth_num += single_idx[0]
-            
+
             # compute and combine the mean vector of each segment
             seg_mean_vec_list = []
 
             for i in range(len(left_indices_dic[vid])):
                 seg_start = left_indices_dic[vid][i]
                 seg_end = right_indices_dic[vid][i]
-                # print("begin2end", seg_start, seg_end, single_idx[i])
                 seg_mean_vec = torch.mean(features[:, seg_start:seg_end], dim=1)
-                # seg_mean_vec = features[:, single_idx[i]]
                 seg_mean_vec_list.append(seg_mean_vec)
 
             seg_mean_vecs = torch.stack(seg_mean_vec_list, dim=0)  # (n, D), n is segment num
 
             # compute the distance between any pair of frame feature and segment mean vector
-            # features = F.avg_pool1d(features, kernel_size=5, stride=1, padding=2, count_include_pad=False)
             dis_matrix = torch.cdist(features.T, seg_mean_vecs, p=2)  # (L, n)
-            # min_indices = torch.argmin(dis_matrix, dim=1).tolist()  # (L)
-            # target_list = [vid_gt[single_idx[each]] for each in min_indices]  # (L)
 
             # label propagation
             new_left_indices = [0]
             new_right_indices = []
 
-
-            # for i in range(len(single_idx)):
-            #     # print("timestamp: ", )
-            #     confidence[single_idx[i]] = confidence[single_idx[i]] * 100
-            #     print(confidence[left_indices_dic[vid][i]:right_indices_dic[vid][i]])
-
-            # Duyệt đến len(list)-1 để i+1 không vượt quá giới hạn
+            # Iterate up to len(list) - 1 to keep i + 1 within bounds
             for i in range(len(left_indices_dic[vid]) - 1):
                 l, r = right_indices_dic[vid][i], left_indices_dic[vid][i + 1] - 1
 
@@ -319,26 +304,14 @@ class BatchGenerator(object):
 
             for i in range(len(new_left_indices)):
                 boundary_target[new_left_indices[i]:new_right_indices[i]] = vid_gt[single_idx[i]]
-           
-            # for i in range(len(new_left_indices)-1):
-            #     if new_left_indices[i+1] > new_right_indices[i]:
-            #         before = torch.cumsum(dis_matrix[new_right_indices[i]:new_left_indices[i+1], i], dim=0)
-            #         reverse_idx = [idx for idx in range(new_left_indices[i+1]-new_right_indices[i]-1, -1, -1)]
-            #         reverse_idx = torch.LongTensor(reverse_idx).to(before.device)
-            #         after = torch.cumsum(dis_matrix[new_right_indices[i]:new_left_indices[i+1], i+1].index_select(0, reverse_idx), dim=0)
-            #         after = after.index_select(0, reverse_idx)
-            #         bound_offset = torch.argmin(before+after)
-            #         boundary_target[new_right_indices[i]:new_right_indices[i]+bound_offset] = vid_gt[single_idx[i]]
-            #         boundary_target[new_right_indices[i]+bound_offset:new_left_indices[i+1]] = vid_gt[single_idx[i+1]]
 
             truth_num = np.sum(boundary_target == vid_gt)
             label_num = vid_gt.shape[0] - np.sum(boundary_target == -100)
             truth_label_total_num.append((truth_num, label_num, vid_gt.shape[0]))
 
             boundary_target_tensor[b, :vid_gt.shape[0]] = torch.from_numpy(boundary_target)
-            
+
         return boundary_target_tensor, truth_label_total_num, left_indices_dic, right_indices_dic
-    
 
     def get_cur_boundary(self, batch_size, left_indices_dic, right_indices_dic):
         batch = self.list_of_examples[self.index - batch_size:self.index]
@@ -352,5 +325,5 @@ class BatchGenerator(object):
             cur_right.append(right_indices_dic[vid])
             for i in range(len(left_indices_dic[vid])):
                 cur_label_num += right_indices_dic[vid][i] - left_indices_dic[vid][i]
-        
+
         return cur_left, cur_right, cur_label_num, timestamp_list

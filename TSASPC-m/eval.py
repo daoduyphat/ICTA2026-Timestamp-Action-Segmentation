@@ -5,7 +5,6 @@ import xlsxwriter
 import matplotlib.pyplot as plt
 
 
-
 def read_file(path):
     with open(path, 'r') as f:
         content = f.read()
@@ -35,7 +34,7 @@ def get_labels_start_end_time(frame_wise_labels, bg_class=["background"]):
 
 
 def levenstein(p, y, norm=False):
-    m_row = len(p)    
+    m_row = len(p)
     n_col = len(y)
     D = np.zeros([m_row+1, n_col+1])
     for i in range(m_row+1):
@@ -51,7 +50,7 @@ def levenstein(p, y, norm=False):
                 D[i, j] = min(D[i-1, j] + 1,
                               D[i, j-1] + 1,
                               D[i-1, j-1] + 1)
-    
+
     if norm:
         score = (1 - D[-1, -1]/max(m_row, n_col)) * 100
     else:
@@ -124,7 +123,7 @@ def evaluate(dataset, split, time_data):
     for vid in list_of_videos:
         gt_file = ground_truth_path + vid
         gt_content = read_file(gt_file).split('\n')[0:-1]
-        
+
         recog_file = recog_path + vid.split('.')[0]
         recog_content = read_file(recog_file).split('\n')[1].split()
 
@@ -132,7 +131,7 @@ def evaluate(dataset, split, time_data):
             total += 1
             if gt_content[i] == recog_content[i]:
                 correct += 1
-        
+
         edit += edit_score(recog_content, gt_content)
 
         for s in range(len(overlap)):
@@ -144,7 +143,7 @@ def evaluate(dataset, split, time_data):
     for s in range(len(overlap)):
         precision = tp[s] / float(tp[s]+fp[s])
         recall = tp[s] / float(tp[s]+fn[s])
-    
+
         f1 = 2.0 * (precision*recall) / (precision+recall)
         f1 = np.nan_to_num(f1)*100
         print('F1@%0.2f: %.4f' % (overlap[s], f1))
@@ -170,7 +169,7 @@ def evaluate_pseudo_labels(dataset):
         sample_rate = 2
 
     random_index = np.load("data/" + dataset + "_annotation_all.npy", allow_pickle=True).item()
-    
+
     recog_path = "./data/I3D_merge/" + dataset + '/'
     ground_truth_path = "./data/" + dataset+"/groundTruth/"
 
@@ -185,7 +184,7 @@ def evaluate_pseudo_labels(dataset):
     for vid in random_index.keys():
         gt_file = ground_truth_path + vid
         gt_content = read_file(gt_file).split('\n')[0:-1:sample_rate]
-        
+
         recog_file = recog_path + vid
         recog_content = read_file(recog_file).split('\n')[0:-1]
 
@@ -223,13 +222,12 @@ def segment_bars_with_confidence(save_path, confidence, *labels):
     ax4.set_xlim(0, len(confidence))
     ax4.set_ylim(0, 1)
     ax4.plot(range(len(confidence)), confidence)
-    # ax4.plot(range(len(confidence)), [0.3] * len(confidence), color='red', label='0.5')
 
     if save_path is not None:
         plt.savefig(save_path)
     else:
         plt.show()
-    
+
     fig.clear()
     plt.close()
 
@@ -239,15 +237,13 @@ def plot_pseudo_labels(save_path, num_classes, *labels):
     color_map = plt.get_cmap('turbo').copy()
     color_map.set_under('w')
     fig = plt.figure(figsize=(15, num_pics*1.5))
-    
+
     barprops = dict(aspect='auto', cmap=color_map, interpolation='nearest', vmin=0, vmax=num_classes-1)
-    
-    # dic = {1:'(a)', 2:'(b)', 3:'(c)', 4:'(d)', 5:'(e)', 6:'(f)'}
+
     for i, label in enumerate(labels):
         plt.subplot(num_pics, 1, i + 1)
         plt.xticks([])
         plt.yticks([])
-        # plt.ylabel(dic[i+1]+'      ', rotation = 0, size=20)
         plt.imshow([label], **barprops)
 
     if save_path is not None:

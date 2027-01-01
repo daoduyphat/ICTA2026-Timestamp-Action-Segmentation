@@ -1,12 +1,13 @@
-***
+# TQT-m
+
+Official implementation of the TQT-m pipeline for timestamp-supervised temporal action segmentation.
 
 ## Data Setup
 
-1. Download the feature and label data following the instructions in the TimestampActionSeg repository:  
-   [https://github.com/ZheLi2020/TimestampActionSeg](https://github.com/ZheLi2020/TimestampActionSeg).
-2. Place the downloaded data under the `data/` subfolder of this project (for example, `data/gtea`, `data/breakfast`, `data/50salads`).
+1. Download the feature and label data following the instructions in the [TimestampActionSeg](https://github.com/ZheLi2020/TimestampActionSeg) repository.
+2. Place the downloaded datasets under the `data/` directory (e.g., `data/gtea`, `data/breakfast`, `data/50salads`).
 
-***
+---
 
 ## Step 1: Pretraining
 
@@ -22,25 +23,24 @@ python main.py \
   --gen_type 23
 ```
 
-- `time_data` specifies the folder where model checkpoints and logs will be saved.  
-- `gen_type` > 0 enables evaluation after each epoch.  
-- In practice, 50~70 pretraining epochs are typically sufficient for Breakfast, GTEA, and 50Salads.
+- `time_data` specifies the run identifier for saving model checkpoints and logs.
+- `gen_type > 0` enables evaluation after each epoch.
+- Typically, 50–70 pretraining epochs are sufficient for Breakfast, GTEA, and 50Salads.
 
-***
+---
 
 ## Step 2: Iterative Training with Pseudo Labels
 
 ### Paper Settings
-The following epochs were used in the paper for each dataset:
 
-| Dataset    | Iteration | Step 2.1 (Pseudo-label Training) | Step 2.2 (Query Refinement) |
-|------------|-----------|----------------------------------|-----------------------------|
-| Breakfast | 1         | 50 epochs                       | 10 epochs  |
-| GTEA      | 1         | 50 epochs                       | 20 epochs  |
-| 50salads  | 1         | 50 epochs                       | 20 epochs  |
-| 50salads  | 2         | 20 epochs                       | 20 epochs  |
+| Dataset   | Iteration | Step 2.1 (Pseudo-label Training) | Step 2.2 (Query Refinement) |
+|-----------|-----------|----------------------------------|-----------------------------|
+| Breakfast | 1         | 50 epochs                        | 10 epochs                   |
+| GTEA      | 1         | 50 epochs                        | 20 epochs                   |
+| 50Salads  | 1         | 50 epochs                        | 20 epochs                   |
+| 50Salads  | 2         | 20 epochs                        | 20 epochs                   |
 
-### 2.1 Pseudo-label training (50 epochs)
+### 2.1 Pseudo-Label Training (50 Epochs)
 
 ```bash
 python main7_1.py \
@@ -55,12 +55,12 @@ python main7_1.py \
   --baseline 1
 ```
 
-- Loads the pretrained checkpoint from `pre_time_data`.  
-- Generates pseudo labels using the query module and trains for 50 epochs.  
-- Saves the new checkpoint under `time_data`, selecting the best epoch based on the validation set.  
-- `baseline 1` corresponds to the TQT setting described in the paper.
+- Loads the pretrained checkpoint from `pre_time_data`.
+- Generates pseudo labels using the query module and trains for 50 epochs.
+- Saves checkpoints under `time_data`, selecting the best epoch on the evaluation split.
+- `--baseline 1` corresponds to the TQT setting described in the paper.
 
-### 2.2 Query refinement
+### 2.2 Query Refinement
 
 ```bash
 python main.py \
@@ -74,13 +74,12 @@ python main.py \
   --iter 1
 ```
 
-- Refines the query module using the checkpoint obtained in Step 2.1 (`pretrain_weights`).  
-- Runs a short training (e.g., 5 epochs) to update the queries and improve pseudo labels.
+- Refines the query module starting from the Step 2.1 checkpoint (`--pretrain_weights`).
+- Runs a short training phase to update the queries and improve pseudo-label quality.
 
-### 2.3 Final pseudo-label generation
+### 2.3 Final Pseudo-Label Generation
 
-Steps 2.1 and 2.2 can be repeated a few times as needed (e.g., per the paper settings above).  
-To generate final pseudo labels without additional training:
+Steps 2.1 and 2.2 can be repeated according to the paper settings above. To generate final pseudo labels without additional training:
 
 ```bash
 python main7_1.py \
@@ -97,9 +96,8 @@ python main7_1.py \
 
 - Setting `--stop 1` generates pseudo labels only and skips training.
 
-***
+---
 
 ## Step 3: Training ASFormer with Pseudo Labels
 
-Once the final pseudo labels are generated, they can be used to train ASFormer, following the protocol used in previous work:  
-[https://github.com/ChinaYi/ASFormer](https://github.com/ChinaYi/ASFormer).
+Once the final pseudo labels are generated, train [ASFormer](https://github.com/ChinaYi/ASFormer) following its standard training protocol.

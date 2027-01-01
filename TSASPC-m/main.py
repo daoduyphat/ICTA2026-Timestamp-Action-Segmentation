@@ -11,7 +11,6 @@ import numpy as np
 
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-# comment out seed to train the model
 seed = 1538574472
 random.seed(seed)
 np.random.seed(seed)
@@ -52,8 +51,7 @@ pseudo_path = "./data/I3D_merge/"+args.dataset+"/"
 
 mapping_file = "./data/"+args.dataset+"/mapping.txt"
 
-# Use time data to distinguish output folders in different training
-# time_data = '2020-10-15_08-52-26' # turn on this line in evaluation
+# Use time stamp to distinguish output folders across runs
 time_data = time.strftime("%Y-%m-%d_%H-%M-%S", time.localtime())
 bz_stages = '/margin_map_both' + time_data
 model_dir = "./models/"+args.dataset + bz_stages + "_split_"+args.split
@@ -75,7 +73,6 @@ for a in actions:
     actions_dict[a.split()[1]] = int(a.split()[0])
 
 num_classes = len(actions_dict)
-# print(num_classes)
 writer = SummaryWriter()
 trainer = Trainer(num_stages, num_layers, num_f_maps, features_dim, num_classes)
 

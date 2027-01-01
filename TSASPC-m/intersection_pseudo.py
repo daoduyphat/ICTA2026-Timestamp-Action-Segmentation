@@ -10,13 +10,11 @@ def plot_pseudo_labels(save_path, num_classes, *labels):
     fig = plt.figure(figsize=(15, num_pics*1.5))
     
     barprops = dict(aspect='auto', cmap=color_map, interpolation='nearest', vmin=0, vmax=num_classes-1)
-    
-    # dic = {1:'(a)', 2:'(b)', 3:'(c)', 4:'(d)', 5:'(e)', 6:'(f)'}
+
     for i, label in enumerate(labels):
         plt.subplot(num_pics, 1, i + 1)
         plt.xticks([])
         plt.yticks([])
-        # plt.ylabel(dic[i+1]+'      ', rotation = 0, size=20)
         plt.imshow([label], **barprops)
 
     if save_path is not None:
@@ -121,7 +119,6 @@ if __name__ == "__main__":
         file_ptr.close()
 
         plot_pseudo_labels(pseudo_label_dir+vid.split('.')[0]+'.pdf', len(actions_dict), classes, output_classes)
-        # plot_pseudo_labels(pseudo_label_dir+vid.split('.')[0]+'.pdf', len(actions_dict), classes, ts_only(stamp,features,classes)[0], output_classes1, output_classes2, output_classes3, output_classes)
 
     print("label rate: {}".format(total_pseudo/float(total_length)))
     print("label acc: {}".format(total_true/float(total_pseudo)))

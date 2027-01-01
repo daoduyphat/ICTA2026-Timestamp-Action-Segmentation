@@ -13,7 +13,7 @@ class BatchGenerator(object):
         self.num_classes = num_classes
         self.actions_dict = actions_dict
 
-        # Chuẩn hóa đường dẫn cho Windows/Linux
+        # Normalize paths for Windows/Linux
         self.gt_path = os.path.normpath(gt_path)
         self.features_path = os.path.normpath(features_path)
         self.sample_rate = sample_rate
@@ -22,11 +22,9 @@ class BatchGenerator(object):
         self.features = {}
         self.args = args
 
-        # Lấy trực tiếp tên dataset từ tham số truyền vào
         dataset_name = self.args.dataset
         annotation_file = f"{dataset_name}_annotation_all.npy"
 
-        # Tự động tìm file ở các vị trí khả thi
         dataset_root = os.path.dirname(self.gt_path.rstrip(os.sep))
         possible_paths = [
             os.path.join(self.gt_path, annotation_file),
@@ -40,8 +38,8 @@ class BatchGenerator(object):
                 break
 
         if annotation_path is None:
-            raise FileNotFoundError(f"Lỗi: Không tìm thấy file {annotation_file}. "
-                                    f"Hãy đảm bảo file này nằm trong: {self.gt_path}")
+            raise FileNotFoundError(f"Error: {annotation_file} not found. "
+                                    f"Please ensure it is located in: {self.gt_path}")
 
         self.random_index = np.load(annotation_path, allow_pickle=True).item()
 
@@ -66,7 +64,6 @@ class BatchGenerator(object):
 
     def generate_confidence_mask(self):
         for vid in self.list_of_examples:
-            # Load nhãn groundTruth
             with open(os.path.join(self.gt_path, vid), 'r') as file_ptr:
                 content = file_ptr.read().split('\n')[:-1]
             classes = np.zeros(len(content))
@@ -78,7 +75,7 @@ class BatchGenerator(object):
 
             random_idx = self.random_index[vid]
 
-            # Tạo mask cho confidence loss
+            # Build left/right masks for confidence loss
             left_mask = np.zeros([self.num_classes, num_frames - 1])
             right_mask = np.zeros([self.num_classes, num_frames - 1])
             for j in range(len(random_idx) - 1):
@@ -87,7 +84,6 @@ class BatchGenerator(object):
 
             self.confidence_mask[vid] = np.array([left_mask, right_mask])
 
-            # Load features
             feat_file = vid.split('.')[0] + '.npy'
             features = np.load(os.path.join(self.features_path, feat_file))
             self.features[vid] = features[:, ::self.sample_rate]

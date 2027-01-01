@@ -114,14 +114,13 @@ class Trainer:
         for vidx in range(len(timestamp_list)):
             num_timestamps = len(timestamp_list[vidx])
             num_left = len(cur_left[vidx])
-            limit = min(num_timestamps, num_left)  # tránh vượt giới hạn
+            limit = min(num_timestamps, num_left)
 
             for i in range(limit):
                 t = timestamp_list[vidx][i]
                 if t >= middle_pred.size(-1):
                     continue
                 center_vec = middle_pred[vidx, :, t]
-                # center_vec = torch.mean(middle_pred[vidx, :, cur_left[vidx][i]:cur_right[vidx][i]], dim=1)
                 diff_left = middle_pred[vidx, :, cur_left[vidx][i]:cur_right[vidx][i]] - center_vec.reshape(-1, 1)
                 loss += torch.sum(torch.norm(diff_left, dim=0))
 
@@ -153,7 +152,7 @@ class Trainer:
                 optimizer.zero_grad()
                 middle_pred, predictions = self.model(batch_input, mask)
 
-                # Generate pseudo labels after training 30 epochs for getting more accurate labels
+                # Use initial PLE anchors for first `start_epochs`, then refine via iterative clustering
                 if epoch <= start_epochs:
                     batch_boundary, _ = batch_gen.get_single_random(batch_size, batch_input.size(-1))
                     batch_boundary = batch_boundary.to(device)
@@ -180,7 +179,6 @@ class Trainer:
                         self.mse(F.log_softmax(p[:, :, 1:], dim=1), F.log_softmax(p.detach()[:, :, :-1], dim=1)), min=0,
                         max=16) * mask[:, :, 1:])
 
-                    # loss += 2 * self.smooth_loss(p, batch_gen.smooth_mask(batch_size, batch_input.size(-1)).to(device))
                     loss += 0.075 * self.confidence_loss(p, batch_confidence, device)
 
                 epoch_loss += loss.item()
@@ -219,7 +217,6 @@ class Trainer:
             while batch_gen_tst.has_next():
                 batch_input, batch_target, mask, batch_confidence, vids = batch_gen_tst.next_batch(1)
                 vid = vids[0]
-                # print(vid)
                 features = np.load(features_path + vid.split('.')[0] + '.npy')
                 features = features[:, ::sample_rate]
                 input_x = torch.tensor(features, dtype=torch.float)

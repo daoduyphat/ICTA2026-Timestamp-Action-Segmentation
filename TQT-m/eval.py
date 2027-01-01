@@ -4,7 +4,7 @@
 import numpy as np
 import xlsxwriter
 import os
-import csv  # Thêm thư viện csv để xuất file tổng hợp
+import csv
 
 
 def read_file(path):
@@ -110,21 +110,18 @@ def evaluate(dataset, split, bz_stages):
 
     list_of_videos = read_file(file_list).split('\n')[:-1]
 
-    # Đoạn này giữ nguyên theo code gốc của bạn
     return ans
 
 
 def save_to_csv(model_dir_icc, dataset, split, epoch, acc, edit, f1_10, f1_25, f1_50):
-    """Hàm phụ trợ lưu kết quả ra file CSV (Mở bằng Excel)"""
+    """Append evaluation metrics for an epoch to summary_results.csv."""
     csv_file = os.path.join(model_dir_icc, "summary_results.csv")
     file_exists = os.path.isfile(csv_file)
 
     with open(csv_file, mode='a', newline='', encoding='utf-8') as f:
         writer = csv.writer(f)
-        # Nếu file chưa tồn tại, tạo tiêu đề cột
         if not file_exists:
             writer.writerow(['Dataset', 'Split', 'Epoch', 'Accuracy (%)', 'Edit Score', 'F1@10', 'F1@25', 'F1@50'])
-        # Ghi dữ liệu của epoch hiện tại
         writer.writerow(
             [dataset, split, epoch, f"{acc:.2f}", f"{edit:.2f}", f"{f1_10:.2f}", f"{f1_25:.2f}", f"{f1_50:.2f}"])
 
@@ -188,13 +185,11 @@ def evaluate4(dataset, split, model_dir_icc, recog_path, epoch):
     ans.append(edit)
     ans.append(acc)
 
-    # Ghi log file text
     with open(model_dir_icc + "/results_file2.txt", "a+") as fp:
         fp.write(
             "Epoch={}: Acc={:.1f} & Edit={:.1f} & F1@10={:.1f} & F1@25={:.1f} & F1@50={:.1f}\n".format(epoch, ans[4],
                                                                                                        ans[3], ans[0],
                                                                                                        ans[1], ans[2]))
-    # XUẤT RA FILE EXCEL (CSV) TỔNG HỢP
     save_to_csv(model_dir_icc, dataset, split, epoch, ans[4], ans[3], ans[0], ans[1], ans[2])
 
     return ans
@@ -273,7 +268,6 @@ def evaluate5(dataset, split, model_dir_icc, recog_path, epoch, sub_dataset=''):
             "Epoch={}: Acc={:.1f} & Edit={:.1f} & F1@10={:.1f} & F1@25={:.1f} & F1@50={:.1f}\n".format(epoch, ans[4],
                                                                                                        ans[3], ans[0],
                                                                                                        ans[1], ans[2]))
-    # XUẤT RA FILE EXCEL (CSV) TỔNG HỢP
     save_to_csv(model_dir_icc, dataset, split, epoch, ans[4], ans[3], ans[0], ans[1], ans[2])
 
     return ans

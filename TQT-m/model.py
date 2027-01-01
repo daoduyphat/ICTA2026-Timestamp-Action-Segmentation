@@ -17,12 +17,9 @@ def remove_duplicates(nums, bg_idx):
     if nums.shape[0] == 0:
         return []
     result = []
-    # print(bg_idx)
     nums = [item for index, item in enumerate(nums)
             if item not in bg_idx]
     for i in range(len(nums)):
-        # if nums[i] in bg_idx:continue
-        # print(nums[i], end =' ')
         if len(result) == 0:
             result = [nums[i]]
         elif nums[i] != result[-1]:
@@ -42,20 +39,16 @@ def insert_and_sort_csv(filename, new_row,
         header (list): The CSV header (default as specified).
     """
     if not os.path.exists(filename):
-        # print("case 1")
         with open(filename, mode='w', newline='') as file:
             writer = csv.writer(file)
             writer.writerow(header)
             writer.writerow(new_row)
     else:
-        # print("case 2")
         df = pd.read_csv(filename)
         df.loc[len(df)] = new_row
-        # df = df.sort_values(by='Epoch')
         df.to_csv(filename, index=False)
 
 
-# 2025/06/26 create for train_boundary_eval4
 def insert_and_sort_csv2(filename, new_row,
                          header=['Dataset', 'Iteration', 'Split', 'Epoch', 'F1@10', 'F1@25', 'F1@50', 'Edit', 'Acc',
                                  'FEA']):
@@ -399,7 +392,6 @@ class Trainer:
 
     def train3(self, model_dir, num_epochs, device):
         self.model.to(device)
-        # self.model.load_state_dict(torch.load(model_dir + "/epoch-" + str(num_epochs) + ".model"))
         if self.args.pre_num_epochs != -1:
             print("load weights from {}".format(model_dir + "/epoch-" + str(epoch) + ".model"))
             self.model.load_state_dict(torch.load(model_dir + "/epoch-" + str(epoch) + ".model", weights_only=True))
@@ -484,10 +476,8 @@ class Trainer:
         label_info = []
 
         bsize = outp1.shape[0]
-        # print(outp1.shape)
         for j in range(bsize):
             idx = single_frame_lst[j]
-            # print(idx)
             f1.append(outp1[j].permute(1, 0)[idx, :])
             p1.append(predictions[j].permute(1, 0)[idx, :])
             label_info.append(actual_labels[j][idx])
@@ -496,7 +486,6 @@ class Trainer:
         vid_ids = torch.tensor(vid_ids).numpy()
         f1 = torch.cat(f1, dim=0)
         p1 = torch.cat(p1, dim=0)
-        # print(f1.shape,p1.shape)
         # return
         label_info = torch.cat(label_info, dim=0).cpu().numpy()
 
@@ -518,7 +507,6 @@ class Trainer:
         featsim_pos = pos_weight_mat * fp
 
         consistency_loss = torch.sum(featsim_pos) / countpos
-        # print(feature_contrast_loss)
         return consistency_loss
 
     def train_eva(self):
@@ -587,7 +575,6 @@ class Trainer:
                 best_acc = row[-1]
             print(row)
 
-    # 2025/06/26 base on train_boundary_eval3 + iteration onto csv
     def train_boundary_eval4(self, save_dir, batch_gen, writer, num_epochs, batch_size, learning_rate, device):
         args = self.args
         self.model.eval()
@@ -892,7 +879,7 @@ class Trainer:
             f2 = torch.cat(f2, dim=0).unsqueeze(0)  # (1, len_total, C)
             f1.append(f2)
 
-        memory = torch.cat(f1, dim=0).unsqueeze(1)  # → (L, 1, T_total, C)
+        memory = torch.cat(f1, dim=0).unsqueeze(1)  # -> (L, 1, T_total, C)
 
         vid_ids = torch.tensor(vid_ids).numpy()
         batch_target = torch.cat(label_info, dim=0)  # shape: (T_total,)
@@ -903,7 +890,7 @@ class Trainer:
         loss = 0
         layer_weights = [1.0 for _ in mask_logits_list]
         for logits, w in zip(mask_logits_list, layer_weights):
-            logits = logits.squeeze(0).T  # → [T, Q]
+            logits = logits.squeeze(0).T  # -> [T, Q]
             loss += w * self.ce(logits, batch_target)
 
         return loss
@@ -1311,7 +1298,6 @@ class Trainer:
         boundary_target[single_idx[-1]:] = vid_gt[single_idx[-1]]  # frames after last single frame has same label
         return boundary_target
 
-    # 基于关键帧，两类标签分割，枚举所有切点，选择预测一致性最高的分割点
     def predict23_1(self, vid, pred, random_index, gt):
         single_idx = random_index[vid]
         vid_gt = gt[vid]
@@ -1354,7 +1340,6 @@ class Trainer:
         boundary_target[single_idx[-1]:] = vid_gt[single_idx[-1]]  # frames after last single frame has same label
         return boundary_target
 
-    # 基于关键帧，两类标签分割，直接比较两个类别 logit 得分，逐帧赋值
     def predict23_2(self, vid, pred, random_index, gt):
         args = self.args
         single_idx = random_index[vid]
@@ -1381,19 +1366,15 @@ class Trainer:
             label_s = int(vid_gt[start])
             label_e = int(vid_gt[end - 1])
 
-            # 得到得分矩阵，2 行分别是 label_s, label_e
             score2 = mask_logits[0, [label_s, label_e], start:end]  # [2, N]
 
-            # 对这2行做 argmax，得到是label_s还是label_e
-            which = torch.argmax(score2, dim=0)  # shape: [N], 每个值为 0 (label_s) 或 1 (label_e)
+            which = torch.argmax(score2, dim=0)
 
-            # 通过 index 把 0/1 变成真实的 label_s / label_e
             boundary_target[start:end] = torch.tensor([label_s, label_e], device=score2.device)[which].cpu().numpy()
 
         boundary_target[single_idx[-1]:] = vid_gt[single_idx[-1]]  # frames after last single frame has same label
         return boundary_target
 
-    # 基于整段预测，直接对 decoder mask_logits 做 argmax 推断
     def predict23_3(self, vid, pred, random_index, gt):
         args = self.args
         single_idx = random_index[vid]
@@ -1412,7 +1393,6 @@ class Trainer:
         return ret1
 
     # Sat Jul  5 01:28:37 PM PDT 2025
-    # baseline 2021 基于特征变化，无需分类头，通过最小化前后段方差估计边界位置
     def predict23_4(self, vid, pred, random_index, gt):
         # This function is to generate pseudo labels
 
@@ -1511,7 +1491,6 @@ class Trainer:
         return prototypes
 
     # ZZHC Wed Jul  9 07:19:36 PM PDT 2025
-    # baseline 5 只使用average Q
     def predict23_5(self, vid, pred, random_index, gt):
         vid_gt = gt[vid]
         features = pred[0]  # [C, T]
@@ -1521,10 +1500,8 @@ class Trainer:
         # [T, C]
         features_t = features.permute(1, 0)  # [T, C]
 
-        # 计算每帧与所有类别 prototype 的欧氏距离：[T, num_classes]
         dists = torch.cdist(features_t.unsqueeze(0), prototypes.unsqueeze(0), p=2).squeeze(0)  # [T, num_classes]
 
-        # 每帧分配最近类别
         pred_labels = torch.argmin(dists, dim=1).cpu().numpy()  # [T]
 
         return pred_labels
